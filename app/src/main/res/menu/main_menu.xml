@@ -8,6 +8,21 @@
         app:showAsAction="never" />
 
     <item
+        android:id="@+id/action_enable_pin"
+        android:title="@string/pin_enable_menu"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_change_pin"
+        android:title="@string/pin_change_menu"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_disable_pin"
+        android:title="@string/pin_disable_menu"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/action_reset_app"
         android:title="@string/reset_app"
         app:showAsAction="never" />

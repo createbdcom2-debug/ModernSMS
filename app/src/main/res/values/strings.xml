@@ -75,6 +75,29 @@
     <string name="sms_permission_denied_title">SMS Permission Required</string>
     <string name="sms_permission_denied_message">SMS permission is required to receive and forward messages. Please enable it in app settings.</string>
     <string name="open_settings">Open Settings</string>
+    <string name="pin_setup_title">Set app PIN</string>
+    <string name="pin_setup_message">Create a six-digit PIN to protect access. If you forget it, you must clear app data and set up the app again.</string>
+    <string name="pin_change_title">Change PIN</string>
+    <string name="pin_change_message">Enter a new six-digit PIN.</string>
+    <string name="pin_confirm_title">Confirm PIN</string>
+    <string name="pin_confirm_message">Enter the same six-digit PIN again.</string>
+    <string name="pin_unlock_title">Enter PIN</string>
+    <string name="pin_unlock_message">Enter your six-digit PIN to unlock NOTEPAD.</string>
+    <string name="pin_hint">6-digit PIN</string>
+    <string name="pin_submit">Continue</string>
+    <string name="pin_invalid">Enter exactly six digits.</string>
+    <string name="pin_mismatch">PINs do not match. Try again.</string>
+    <string name="pin_incorrect">Incorrect PIN.</string>
+    <string name="pin_locked_out">Too many attempts. Try again in %1$d seconds.</string>
+    <string name="pin_enabled">App PIN enabled.</string>
+    <string name="pin_changed">App PIN changed.</string>
+    <string name="pin_enable_menu">Turn on PIN lock</string>
+    <string name="pin_change_menu">Change PIN</string>
+    <string name="pin_disable_menu">Turn off PIN lock</string>
+    <string name="pin_disable_title">Turn off PIN lock?</string>
+    <string name="pin_disable_message">Anyone with access to this device will be able to open NOTEPAD.</string>
+    <string name="pin_disable_confirm">Turn off</string>
+    <string name="pin_disabled">App PIN disabled.</string>
 
     <!-- Dark connect UI -->
     <string name="verified_heading">Welcome</string>
