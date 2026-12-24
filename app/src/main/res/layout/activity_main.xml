@@ -447,64 +447,6 @@
                         android:textColor="@color/dark_text"
                         android:textSize="15sp" />
 
-                    <TextView
-                        android:id="@+id/text_status_sms_permission"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="16dp"
-                        android:textColor="@color/dark_muted"
-                        android:textSize="13sp"
-                        tools:text="SMS Permission Granted" />
-
-                    <TextView
-                        android:id="@+id/text_status_phone_state_permission"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:textColor="@color/dark_muted"
-                        android:textSize="13sp"
-                        tools:text="Phone State Permission Granted" />
-
-                    <TextView
-                        android:id="@+id/text_status_telegram"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:textColor="@color/dark_muted"
-                        android:textSize="13sp"
-                        tools:text="Telegram Configured" />
-
-                    <TextView
-                        android:id="@+id/text_pending_queue"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:textColor="@color/dark_cyan_light"
-                        android:textSize="13sp"
-                        tools:text="Pending delivery queue: 0 message(s)" />
-
-                    <TextView
-                        android:id="@+id/text_preview_label"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="20dp"
-                        android:text="@string/label_latest_action"
-                        android:textColor="@color/dark_label"
-                        android:textSize="14sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/text_preview"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:background="@drawable/bg_input_dark"
-                        android:text="@string/label_not_configured"
-                        android:textColor="@color/dark_muted"
-                        android:textSize="13sp" />
-
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/button_test_message"
                         style="@style/Widget.MaterialComponents.Button.OutlinedButton"

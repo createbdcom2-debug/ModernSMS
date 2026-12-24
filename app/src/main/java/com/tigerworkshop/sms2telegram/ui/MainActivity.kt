@@ -89,7 +89,7 @@ class MainActivity : AppCompatActivity() {
                     showPermissionDeniedDialog()
                 }
             }
-            updateSummaryStatuses()
+            updateSummarySwitches()
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -101,6 +101,7 @@ class MainActivity : AppCompatActivity() {
 
         settingsRepository = SettingsRepository(this)
         pendingMessageOutbox = PendingMessageOutbox(this)
+        settingsRepository.applyDefaultSwitchesOnce()
 
         bindListeners()
         updatePermissionUi()
@@ -160,15 +161,12 @@ class MainActivity : AppCompatActivity() {
 
         val hasPermission = hasSmsPermission()
         val initialStep = when {
-            settingsRepository.isFirstLaunch() -> WizardStep.STEP0_WELCOME
             !hasSettings -> WizardStep.STEP1_CONFIG
             !hasPermission -> WizardStep.STEP2_PERMISSION
             else -> WizardStep.STEP3_SUMMARY
         }
+        settingsRepository.setFirstLaunch(false)
         showStep(initialStep)
-        if (initialStep != WizardStep.STEP0_WELCOME) {
-            settingsRepository.setFirstLaunch(false)
-        }
     }
 
     private fun showHelpDialog() {
@@ -230,7 +228,7 @@ class MainActivity : AppCompatActivity() {
 
         // Refresh permission status in case user granted permission in settings
         if (binding.containerStep3.isVisible) {
-            updateSummaryStatuses()
+            updateSummarySwitches()
         }
     }
 
@@ -313,9 +311,6 @@ class MainActivity : AppCompatActivity() {
             retryPendingMessages()
         }
 
-        binding.textPendingQueue.setOnClickListener {
-            showPendingMessagesDialog()
-        }
     }
 
     private fun showStep(step: WizardStep) {
@@ -326,37 +321,14 @@ class MainActivity : AppCompatActivity() {
 
         // Update step 3 status texts whenever we enter it
         if (step == WizardStep.STEP3_SUMMARY) {
-            updateSummaryStatuses()
+            updateSummarySwitches()
             updateLastStatus()
         }
     }
 
-    private fun updateSummaryStatuses() {
-        val smsGranted = hasSmsPermission()
-        binding.textStatusSmsPermission.text = if (smsGranted) {
-            getString(R.string.sms_permission_granted)
-        } else {
-            getString(R.string.sms_permission_not_granted)
-        }
-
-        val phoneStateGranted = hasPhoneStatePermission()
-        binding.textStatusPhoneStatePermission.text = if (phoneStateGranted) {
-            getString(R.string.phone_state_permission_granted)
-        } else {
-            getString(R.string.phone_state_permission_not_granted)
-        }
-
-        // Update show SIM name toggle state
-        val showSimNameEnabled = settingsRepository.isShowSimNameEnabled()
-        binding.switchShowSimName.isChecked = showSimNameEnabled && phoneStateGranted
+    private fun updateSummarySwitches() {
+        binding.switchShowSimName.isChecked = settingsRepository.isShowSimNameEnabled()
         binding.switchDeviceInfo.isChecked = settingsRepository.isDeviceInfoEnabled()
-
-        val hasSettings = settingsRepository.loadSettings() != null
-        binding.textStatusTelegram.text = if (hasSettings) {
-            getString(R.string.telegram_configured)
-        } else {
-            getString(R.string.telegram_not_configured)
-        }
     }
 
     private fun validateAndContinue() {
@@ -484,24 +456,24 @@ class MainActivity : AppCompatActivity() {
 
     private fun resetApp() {
         // Clear stored settings and status
-        settingsRepository.setFirstLaunch(true)
+        settingsRepository.setFirstLaunch(false)
         settingsRepository.saveSettings("", "")
         settingsRepository.saveLastForwardStatus("")
-        settingsRepository.setForwardingEnabled(false)
-        settingsRepository.setShowSimNameEnabled(false)
+        settingsRepository.setForwardingEnabled(true)
+        settingsRepository.setShowSimNameEnabled(true)
         settingsRepository.setDeviceInfoEnabled(true)
         pendingMessageOutbox.clear()
         TelegramDeliveryWorker.cancel(this)
 
         binding.inputToken.setText("")
         binding.inputChatId.setText("")
-        binding.switchForwarding.isChecked = false
-        binding.switchShowSimName.isChecked = false
+        binding.switchForwarding.isChecked = true
+        binding.switchShowSimName.isChecked = true
         binding.switchDeviceInfo.isChecked = true
         binding.buttonGetChatId.isEnabled = false
         binding.buttonGetChatId.text = getString(R.string.button_get_chat_id)
         updateLastStatus()
-        showStep(WizardStep.STEP0_WELCOME)
+        showStep(WizardStep.STEP1_CONFIG)
     }
 
     private fun hasSmsPermission(): Boolean {
@@ -547,9 +519,6 @@ class MainActivity : AppCompatActivity() {
         }
 
         val pendingCount = pendingMessageOutbox.pendingCount()
-        val status = settingsRepository.loadLastForwardStatus()?.takeIf { it.isNotBlank() }
-        binding.textPendingQueue.text = getString(R.string.pending_queue_count, pendingCount)
-        binding.textPreview.text = status ?: getString(R.string.label_not_configured)
         binding.buttonRetryPending.isEnabled =
             pendingCount > 0 && forwardingEnabled && settingsRepository.loadSettings() != null
     }

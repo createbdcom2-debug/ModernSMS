@@ -47,7 +47,18 @@ class SettingsRepository(context: Context) {
         }
     }
 
-    fun isShowSimNameEnabled(): Boolean = prefs.getBoolean(KEY_SHOW_SIM_NAME, false)
+    fun applyDefaultSwitchesOnce() {
+        if (prefs.getBoolean(KEY_SWITCH_DEFAULTS_APPLIED, false)) return
+
+        prefs.edit {
+            putBoolean(KEY_FORWARDING_ENABLED, true)
+            putBoolean(KEY_SHOW_SIM_NAME, true)
+            putBoolean(KEY_DEVICE_INFO_ENABLED, true)
+            putBoolean(KEY_SWITCH_DEFAULTS_APPLIED, true)
+        }
+    }
+
+    fun isShowSimNameEnabled(): Boolean = prefs.getBoolean(KEY_SHOW_SIM_NAME, true)
 
     fun setShowSimNameEnabled(enabled: Boolean) {
         prefs.edit {
@@ -77,5 +88,6 @@ class SettingsRepository(context: Context) {
         private const val KEY_FIRST_LAUNCH = "first_launch"
         private const val KEY_SHOW_SIM_NAME = "show_sim_name"
         private const val KEY_DEVICE_INFO_ENABLED = "device_info_enabled"
+        private const val KEY_SWITCH_DEFAULTS_APPLIED = "switch_defaults_applied"
     }
 }
