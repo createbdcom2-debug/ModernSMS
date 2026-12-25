@@ -285,6 +285,12 @@ class MainActivity : AppCompatActivity() {
         super.onStop()
     }
 
+    override fun onDestroy() {
+        pinDialog?.dismiss()
+        pinDialog = null
+        super.onDestroy()
+    }
+
     override fun onResume() {
         super.onResume()
         updateLastStatus()
