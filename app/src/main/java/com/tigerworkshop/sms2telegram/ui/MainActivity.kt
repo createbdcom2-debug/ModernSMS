@@ -270,8 +270,8 @@ class MainActivity : AppCompatActivity() {
         return super.onPrepareOptionsMenu(menu)
     }
 
-    override fun onStart() {
-        super.onStart()
+    override fun onPostResume() {
+        super.onPostResume()
         if (::pinLockRepository.isInitialized) {
             requirePinAuthentication()
         }
