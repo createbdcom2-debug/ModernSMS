@@ -29,11 +29,11 @@ jobs:
       - name: Run unit tests and build debug APK
         run: ./gradlew :app:testDebugUnitTest :app:assembleDebug
 
-      - name: Run app launch test on minimum Android version
+      - name: Run app launch and PIN regression test on Android 15
         uses: ReactiveCircus/android-emulator-runner@v2
         with:
-          api-level: 21
-          arch: x86
+          api-level: 35
+          arch: x86_64
           script: ./gradlew :app:connectedDebugAndroidTest
 
       - name: Upload debug APK
