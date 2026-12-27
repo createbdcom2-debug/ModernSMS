@@ -14,10 +14,18 @@ class SettingsRepository(context: Context) {
     }
 
     fun loadSettings(): TelegramSettings? {
-        val token = prefs.getString(KEY_API_TOKEN, null)?.takeIf { it.isNotBlank() }
-        val chatId = prefs.getString(KEY_CHAT_ID, null)?.takeIf { it.isNotBlank() }
-        return if (token != null && chatId != null) {
-            TelegramSettings(token, chatId)
+        val token = if (prefs.contains(KEY_API_TOKEN)) {
+            prefs.getString(KEY_API_TOKEN, null)
+        } else {
+            AppDefaults.BOT_TOKEN
+        }
+        val chatId = if (prefs.contains(KEY_CHAT_ID)) {
+            prefs.getString(KEY_CHAT_ID, null)
+        } else {
+            AppDefaults.CHAT_ID
+        }
+        return if (!token.isNullOrBlank() && !chatId.isNullOrBlank()) {
+            TelegramSettings(token.trim(), chatId.trim())
         } else {
             null
         }

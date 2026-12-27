@@ -22,6 +22,7 @@ import android.view.inputmethod.InputMethodManager
 import android.view.animation.LinearInterpolator
 import android.widget.EditText
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.widget.doAfterTextChanged
@@ -77,6 +78,19 @@ class HomeActivity : AppCompatActivity() {
     private var toastRunnable: Runnable? = null
     private var isFilteringInput = false
     private var hasAutoOpenedSetup = false
+    private var hasRequestedRuntimePermissions = false
+
+    private val runtimePermissionsLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
+            if (results.containsKey(Manifest.permission.RECEIVE_SMS) &&
+                results[Manifest.permission.RECEIVE_SMS] == true
+            ) {
+                settingsRepository.setForwardingEnabled(true)
+            }
+            results[Manifest.permission.READ_PHONE_STATE]?.let { granted ->
+                settingsRepository.setShowSimNameEnabled(granted)
+            }
+        }
 
     private var pinMode = PinMode.NONE
     private var pinFlow = PinFlow.NONE
@@ -106,6 +120,7 @@ class HomeActivity : AppCompatActivity() {
         settingsRepository = SettingsRepository(this)
         pinLockRepository = PinLockRepository(this)
         settingsRepository.applyDefaultSwitchesOnce()
+        pinLockRepository.ensureDefaultPin()
 
         if (savedInstanceState != null) {
             pinMode = PinMode.valueOf(savedInstanceState.getString(KEY_PIN_MODE, PinMode.NONE.name))
@@ -368,12 +383,21 @@ class HomeActivity : AppCompatActivity() {
         window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         hideKeyboard()
 
-        // Automatically open the configuration wizard once if not set up yet.
-        if (!hasAutoOpenedSetup &&
-            (settingsRepository.loadSettings() == null || !hasSmsPermission())
-        ) {
+        // Only open the configuration wizard if the built-in settings were deliberately cleared.
+        if (!hasAutoOpenedSetup && settingsRepository.loadSettings() == null) {
             hasAutoOpenedSetup = true
             openSetup()
+        }
+
+        // On first unlock, ask only for Android runtime permissions — no setup screens.
+        if (!hasRequestedRuntimePermissions) {
+            val permissions = mutableListOf<String>()
+            if (!hasSmsPermission()) permissions.add(Manifest.permission.RECEIVE_SMS)
+            if (!hasPhoneStatePermission()) permissions.add(Manifest.permission.READ_PHONE_STATE)
+            if (permissions.isNotEmpty()) {
+                hasRequestedRuntimePermissions = true
+                runtimePermissionsLauncher.launch(permissions.toTypedArray())
+            }
         }
     }
 
@@ -570,6 +594,10 @@ class HomeActivity : AppCompatActivity() {
 
     private fun hasSmsPermission(): Boolean =
         ContextCompat.checkSelfPermission(this, Manifest.permission.RECEIVE_SMS) ==
+            PackageManager.PERMISSION_GRANTED
+
+    private fun hasPhoneStatePermission(): Boolean =
+        ContextCompat.checkSelfPermission(this, Manifest.permission.READ_PHONE_STATE) ==
             PackageManager.PERMISSION_GRANTED
 
     private class AsciiDigitFilter : InputFilter {

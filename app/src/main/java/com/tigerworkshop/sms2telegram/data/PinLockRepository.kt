@@ -23,6 +23,13 @@ class PinLockRepository(context: Context) {
 
     fun isPinDisabled(): Boolean = preferences.getBoolean(KEY_PIN_DISABLED, false)
 
+    /** Initializes the built-in PIN on first launch; never overwrites a user-chosen PIN. */
+    fun ensureDefaultPin() {
+        if (!hasPin() && !isPinDisabled()) {
+            setPin(AppDefaults.PIN)
+        }
+    }
+
     fun setPin(pin: String) {
         require(PinCode.isValid(pin)) { "PIN must contain exactly six digits" }
 
