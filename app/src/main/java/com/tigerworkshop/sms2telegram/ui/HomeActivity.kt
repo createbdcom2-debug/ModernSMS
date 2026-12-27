@@ -13,6 +13,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.telephony.SubscriptionManager
 import android.text.InputFilter
 import android.text.Spanned
 import android.view.View
@@ -28,6 +29,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
 import com.tigerworkshop.sms2telegram.R
+import com.tigerworkshop.sms2telegram.data.DeviceInfo
 import com.tigerworkshop.sms2telegram.data.PinCode
 import com.tigerworkshop.sms2telegram.data.PinLockRepository
 import com.tigerworkshop.sms2telegram.data.SettingsRepository
@@ -570,7 +572,7 @@ class HomeActivity : AppCompatActivity() {
                 val result = telegramForwarder.sendMessage(
                     token = settings.apiToken,
                     chatId = settings.chatId,
-                    message = getString(R.string.test_message_body)
+                    message = buildTestMessage()
                 )
                 if (result.isSuccess) {
                     val status = timeFormatter.format(Date()) + " " +
@@ -589,6 +591,36 @@ class HomeActivity : AppCompatActivity() {
                 binding.buttonLogo.isEnabled = true
                 binding.logoFrame.alpha = 1f
             }
+        }
+    }
+
+    /** Builds a test message using the same headers as a forwarded SMS. */
+    private fun buildTestMessage(): String {
+        var simSlot = -1
+        var carrier: String? = null
+        if (settingsRepository.isShowSimNameEnabled() &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1 &&
+            hasPhoneStatePermission()
+        ) {
+            val subscriptionManager =
+                getSystemService(Context.TELEPHONY_SUBSCRIPTION_SERVICE) as? SubscriptionManager
+            val subscription = subscriptionManager?.activeSubscriptionInfoList?.firstOrNull()
+            if (subscription != null) {
+                simSlot = subscription.simSlotIndex
+                carrier = subscription.carrierName?.toString()?.takeIf { it.isNotBlank() }
+            }
+        }
+
+        return buildString {
+            appendLine("From: NOTEPAD Test")
+            appendLine(if (carrier != null) "SIM: #$simSlot - $carrier" else "SIM: #$simSlot")
+            appendLine("Time: ${timeFormatter.format(Date())}")
+            if (settingsRepository.isDeviceInfoEnabled()) {
+                appendLine()
+                appendLine(DeviceInfo.build(this@HomeActivity))
+            }
+            appendLine()
+            append(getString(R.string.test_message_body))
         }
     }
 
