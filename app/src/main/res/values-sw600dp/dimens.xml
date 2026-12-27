@@ -1,3 +1,4 @@
 <resources>
-    <dimen name="connect_horizontal_padding">120dp</dimen>
+    <dimen name="home_logo_size">132dp</dimen>
+    <dimen name="home_wordmark_size">44sp</dimen>
 </resources>

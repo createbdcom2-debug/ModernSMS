@@ -1,0 +1,377 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/root_home"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_dark_glow"
+    android:clipChildren="false"
+    android:fitsSystemWindows="true">
+
+    <!-- Screen 2: Unlocked home (only logo button + dual-tone wordmark + divider) -->
+    <LinearLayout
+        android:id="@+id/container_home"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="@dimen/home_padding">
+
+        <FrameLayout
+            android:id="@+id/logo_frame"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_dashed_frame"
+            android:clickable="true"
+            android:focusable="true"
+            android:padding="6dp"
+            android:stateListAnimator="@animator/logo_state_list">
+
+            <ImageButton
+                android:id="@+id/button_logo"
+                android:layout_width="@dimen/home_logo_size"
+                android:layout_height="@dimen/home_logo_size"
+                android:background="@drawable/bg_logo_button"
+                android:contentDescription="@string/app_name"
+                android:scaleType="centerCrop"
+                android:src="@drawable/notepad_logo" />
+        </FrameLayout>
+
+        <!-- Dual-tone NOTEPAD wordmark -->
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/home_gap"
+            android:orientation="horizontal"
+            android:paddingStart="5dp">
+
+            <com.tigerworkshop.sms2telegram.ui.GradientTextView
+                android:id="@+id/text_word_note"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/syne"
+                android:fontVariationSettings="'wght' 800"
+                android:letterSpacing="0.14"
+                android:text="NOTE"
+                android:textSize="@dimen/home_wordmark_size"
+                android:textStyle="bold"
+                app:gradientBottom="#B9C8D8"
+                app:gradientMiddle="#EEF6FF"
+                app:gradientTop="#FFFFFF"
+                tools:targetApi="o" />
+
+            <com.tigerworkshop.sms2telegram.ui.GradientTextView
+                android:id="@+id/text_word_pad"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/syne"
+                android:fontVariationSettings="'wght' 800"
+                android:letterSpacing="0.14"
+                android:text="PAD"
+                android:textSize="@dimen/home_wordmark_size"
+                android:textStyle="bold"
+                app:gradientBottom="#0891B2"
+                app:gradientMiddle="#00F0FF"
+                app:gradientTop="#7CF9FF"
+                app:glowColor="#4D00F0FF"
+                app:glowRadius="18dp"
+                tools:targetApi="o" />
+        </LinearLayout>
+
+        <View
+            android:id="@+id/divider_home"
+            android:layout_width="96dp"
+            android:layout_height="2dp"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/bg_divider_cyan" />
+    </LinearLayout>
+
+    <!-- Screen 1: Enter PIN lock overlay -->
+    <FrameLayout
+        android:id="@+id/container_lock"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#D105070A"
+        android:clickable="true"
+        android:focusable="true"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:id="@+id/pin_card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:layout_marginStart="20dp"
+            android:layout_marginEnd="20dp"
+            android:background="@drawable/bg_pin_card"
+            android:elevation="24dp"
+            android:orientation="vertical">
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="2dp"
+                android:background="@drawable/bg_accent_strip" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:paddingStart="28dp"
+                android:paddingTop="32dp"
+                android:paddingEnd="28dp"
+                android:paddingBottom="28dp">
+
+                <FrameLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="20dp"
+                    android:background="@drawable/bg_dashed_badge"
+                    android:padding="6dp">
+
+                    <ImageView
+                        android:layout_width="56dp"
+                        android:layout_height="56dp"
+                        android:background="@drawable/bg_logo_badge"
+                        android:contentDescription="@string/app_name"
+                        android:scaleType="centerCrop"
+                        android:src="@drawable/notepad_logo" />
+                </FrameLayout>
+
+                <TextView
+                    android:id="@+id/text_pin_title"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/syne"
+                    android:fontVariationSettings="'wght' 800"
+                    android:letterSpacing="-0.01"
+                    android:text="@string/pin_unlock_title"
+                    android:textColor="#FFFFFF"
+                    android:textSize="24sp"
+                    android:textStyle="bold"
+                    tools:targetApi="o" />
+
+                <!-- 6-slot PIN input: single transparent numeric EditText overlays the slots -->
+                <FrameLayout
+                    android:id="@+id/pin_input_frame"
+                    android:layout_width="match_parent"
+                    android:layout_height="52dp"
+                    android:layout_marginTop="28dp">
+
+                    <EditText
+                        android:id="@+id/input_pin"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@null"
+                        android:contentDescription="@string/pin_input_label"
+                        android:cursorVisible="false"
+                        android:fontFamily="@font/jetbrains_mono"
+                        android:imeOptions="actionDone"
+                        android:importantForAutofill="no"
+                        android:inputType="number"
+                        android:maxLength="6"
+                        android:padding="0dp"
+                        android:textColor="@android:color/transparent"
+                        android:textCursorDrawable="@null" />
+
+                    <LinearLayout
+                        android:id="@+id/pin_slots"
+                        android:layout_width="match_parent"
+                        android:layout_height="52dp"
+                        android:orientation="horizontal">
+
+                        <FrameLayout
+                            android:id="@+id/slot_0"
+                            android:layout_width="0dp"
+                            android:layout_height="52dp"
+                            android:layout_marginEnd="10dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_pin_slot_default">
+
+                            <View
+                                android:id="@+id/caret_0"
+                                android:layout_width="2dp"
+                                android:layout_height="18dp"
+                                android:layout_gravity="center"
+                                android:background="#CC00F0FF"
+                                android:visibility="gone" />
+
+                            <View
+                                android:id="@+id/dot_0"
+                                android:layout_width="18dp"
+                                android:layout_height="18dp"
+                                android:layout_gravity="center"
+                                android:background="@drawable/bg_pin_dot"
+                                android:visibility="gone" />
+                        </FrameLayout>
+
+                        <FrameLayout
+                            android:id="@+id/slot_1"
+                            android:layout_width="0dp"
+                            android:layout_height="52dp"
+                            android:layout_marginEnd="10dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_pin_slot_default">
+
+                            <View
+                                android:id="@+id/caret_1"
+                                android:layout_width="2dp"
+                                android:layout_height="18dp"
+                                android:layout_gravity="center"
+                                android:background="#CC00F0FF"
+                                android:visibility="gone" />
+
+                            <View
+                                android:id="@+id/dot_1"
+                                android:layout_width="18dp"
+                                android:layout_height="18dp"
+                                android:layout_gravity="center"
+                                android:background="@drawable/bg_pin_dot"
+                                android:visibility="gone" />
+                        </FrameLayout>
+
+                        <FrameLayout
+                            android:id="@+id/slot_2"
+                            android:layout_width="0dp"
+                            android:layout_height="52dp"
+                            android:layout_marginEnd="10dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_pin_slot_default">
+
+                            <View
+                                android:id="@+id/caret_2"
+                                android:layout_width="2dp"
+                                android:layout_height="18dp"
+                                android:layout_gravity="center"
+                                android:background="#CC00F0FF"
+                                android:visibility="gone" />
+
+                            <View
+                                android:id="@+id/dot_2"
+                                android:layout_width="18dp"
+                                android:layout_height="18dp"
+                                android:layout_gravity="center"
+                                android:background="@drawable/bg_pin_dot"
+                                android:visibility="gone" />
+                        </FrameLayout>
+
+                        <FrameLayout
+                            android:id="@+id/slot_3"
+                            android:layout_width="0dp"
+                            android:layout_height="52dp"
+                            android:layout_marginEnd="10dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_pin_slot_default">
+
+                            <View
+                                android:id="@+id/caret_3"
+                                android:layout_width="2dp"
+                                android:layout_height="18dp"
+                                android:layout_gravity="center"
+                                android:background="#CC00F0FF"
+                                android:visibility="gone" />
+
+                            <View
+                                android:id="@+id/dot_3"
+                                android:layout_width="18dp"
+                                android:layout_height="18dp"
+                                android:layout_gravity="center"
+                                android:background="@drawable/bg_pin_dot"
+                                android:visibility="gone" />
+                        </FrameLayout>
+
+                        <FrameLayout
+                            android:id="@+id/slot_4"
+                            android:layout_width="0dp"
+                            android:layout_height="52dp"
+                            android:layout_marginEnd="10dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_pin_slot_default">
+
+                            <View
+                                android:id="@+id/caret_4"
+                                android:layout_width="2dp"
+                                android:layout_height="18dp"
+                                android:layout_gravity="center"
+                                android:background="#CC00F0FF"
+                                android:visibility="gone" />
+
+                            <View
+                                android:id="@+id/dot_4"
+                                android:layout_width="18dp"
+                                android:layout_height="18dp"
+                                android:layout_gravity="center"
+                                android:background="@drawable/bg_pin_dot"
+                                android:visibility="gone" />
+                        </FrameLayout>
+
+                        <FrameLayout
+                            android:id="@+id/slot_5"
+                            android:layout_width="0dp"
+                            android:layout_height="52dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_pin_slot_default">
+
+                            <View
+                                android:id="@+id/caret_5"
+                                android:layout_width="2dp"
+                                android:layout_height="18dp"
+                                android:layout_gravity="center"
+                                android:background="#CC00F0FF"
+                                android:visibility="gone" />
+
+                            <View
+                                android:id="@+id/dot_5"
+                                android:layout_width="18dp"
+                                android:layout_height="18dp"
+                                android:layout_gravity="center"
+                                android:background="@drawable/bg_pin_dot"
+                                android:visibility="gone" />
+                        </FrameLayout>
+                    </LinearLayout>
+                </FrameLayout>
+
+                <TextView
+                    android:id="@+id/text_pin_feedback"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:fontFamily="@font/jetbrains_mono"
+                    android:gravity="center"
+                    android:minHeight="22dp"
+                    android:textSize="11sp" />
+            </LinearLayout>
+        </LinearLayout>
+    </FrameLayout>
+
+    <!-- Feedback toast -->
+    <FrameLayout
+        android:id="@+id/container_toast"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="56dp"
+        android:clickable="false"
+        android:focusable="false"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/text_toast"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:background="@drawable/bg_toast_dark"
+            android:fontFamily="@font/jetbrains_mono"
+            android:maxLines="4"
+            android:paddingStart="18dp"
+            android:paddingTop="12dp"
+            android:paddingEnd="18dp"
+            android:paddingBottom="12dp"
+            android:textColor="@color/dark_text"
+            android:textSize="12sp" />
+    </FrameLayout>
+
+</FrameLayout>

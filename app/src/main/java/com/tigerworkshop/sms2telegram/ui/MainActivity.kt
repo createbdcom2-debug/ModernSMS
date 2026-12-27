@@ -9,13 +9,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.text.InputFilter
-import android.text.InputType
 import android.view.Gravity
 import android.view.LayoutInflater
-import android.view.ViewGroup
-import android.view.WindowManager
-import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -28,11 +23,8 @@ import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import com.google.android.material.textfield.TextInputEditText
-import com.google.android.material.textfield.TextInputLayout
 import com.tigerworkshop.sms2telegram.R
 import com.tigerworkshop.sms2telegram.data.PendingMessageOutbox
-import com.tigerworkshop.sms2telegram.data.PinCode
 import com.tigerworkshop.sms2telegram.data.PinLockRepository
 import com.tigerworkshop.sms2telegram.data.SettingsRepository
 import com.tigerworkshop.sms2telegram.data.StatusUpdateBus
@@ -50,8 +42,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var settingsRepository: SettingsRepository
     private lateinit var pinLockRepository: PinLockRepository
     private lateinit var pendingMessageOutbox: PendingMessageOutbox
-    private var pinUnlocked = false
-    private var pinDialog: AlertDialog? = null
     private val telegramForwarder = TelegramForwarder()
     private val timeFormatter = SimpleDateFormat("yyyy-MM-dd HH:mm:ssZ", Locale.US)
 
@@ -228,29 +218,15 @@ class MainActivity : AppCompatActivity() {
                 true
             }
             R.id.action_enable_pin -> {
-                showPinSetupFlow(
-                    allowCancel = true,
-                    titleRes = R.string.pin_setup_title,
-                    messageRes = R.string.pin_setup_message,
-                    successMessageRes = R.string.pin_enabled
-                )
+                openPinFlow(HomeActivity.ACTION_SETUP)
                 true
             }
             R.id.action_change_pin -> {
-                showPinVerificationDialog(allowCancel = true) {
-                    showPinSetupFlow(
-                        allowCancel = true,
-                        titleRes = R.string.pin_change_title,
-                        messageRes = R.string.pin_change_message,
-                        successMessageRes = R.string.pin_changed
-                    )
-                }
+                openPinFlow(HomeActivity.ACTION_CHANGE)
                 true
             }
             R.id.action_disable_pin -> {
-                showPinVerificationDialog(allowCancel = true) {
-                    showPinDisableConfirmation()
-                }
+                openPinFlow(HomeActivity.ACTION_DISABLE)
                 true
             }
             R.id.action_reset_app -> {
@@ -270,27 +246,6 @@ class MainActivity : AppCompatActivity() {
         return super.onPrepareOptionsMenu(menu)
     }
 
-    override fun onPostResume() {
-        super.onPostResume()
-        if (::pinLockRepository.isInitialized) {
-            requirePinAuthentication()
-        }
-    }
-
-    override fun onStop() {
-        if (::pinLockRepository.isInitialized && pinLockRepository.hasPin()) {
-            pinUnlocked = false
-            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        }
-        super.onStop()
-    }
-
-    override fun onDestroy() {
-        pinDialog?.dismiss()
-        pinDialog = null
-        super.onDestroy()
-    }
-
     override fun onResume() {
         super.onResume()
         updateLastStatus()
@@ -301,173 +256,15 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun requirePinAuthentication() {
-        if (pinUnlocked || pinDialog?.isShowing == true) return
-
-        if (pinLockRepository.hasPin()) {
-            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-            showPinVerificationDialog()
-        } else if (pinLockRepository.isPinDisabled()) {
-            pinUnlocked = true
-        } else {
-            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-            showPinSetupFlow(
-                allowCancel = false,
-                titleRes = R.string.pin_setup_title,
-                messageRes = R.string.pin_setup_message,
-                successMessageRes = R.string.pin_enabled
-            )
-        }
-    }
-
-    private fun showPinSetupFlow(
-        allowCancel: Boolean,
-        titleRes: Int,
-        messageRes: Int,
-        successMessageRes: Int
-    ) {
-        showPinInputDialog(titleRes, messageRes, allowCancel) { pin, _, dialog ->
-            dialog.dismiss()
-            showPinConfirmationDialog(pin, allowCancel, successMessageRes)
-        }
-    }
-
-    private fun showPinConfirmationDialog(
-        pin: String,
-        allowCancel: Boolean,
-        successMessageRes: Int
-    ) {
-        showPinInputDialog(
-            R.string.pin_confirm_title,
-            R.string.pin_confirm_message,
-            allowCancel
-        ) { confirmation, inputLayout, dialog ->
-            if (confirmation != pin) {
-                inputLayout.error = getString(R.string.pin_mismatch)
-                inputLayout.editText?.text?.clear()
-                return@showPinInputDialog
+    /** All PIN entry lives in HomeActivity's single 6-slot overlay. */
+    private fun openPinFlow(action: String) {
+        startActivity(
+            Intent(this, HomeActivity::class.java).apply {
+                putExtra(HomeActivity.EXTRA_PIN_ACTION, action)
+                addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             }
-
-            pinLockRepository.setPin(pin)
-            pinUnlocked = true
-            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-            dialog.dismiss()
-            invalidateOptionsMenu()
-            showToast(getString(successMessageRes))
-        }
-    }
-
-    private fun showPinVerificationDialog(
-        allowCancel: Boolean = false,
-        onVerified: () -> Unit = {}
-    ) {
-        showPinInputDialog(
-            R.string.pin_unlock_title,
-            R.string.pin_unlock_message,
-            allowCancel
-        ) { pin, inputLayout, dialog ->
-            when (val result = pinLockRepository.verifyPin(pin)) {
-                PinLockRepository.VerificationResult.Verified -> {
-                    pinUnlocked = true
-                    window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                    dialog.dismiss()
-                    onVerified()
-                }
-                PinLockRepository.VerificationResult.Incorrect -> {
-                    inputLayout.error = getString(R.string.pin_incorrect)
-                    inputLayout.editText?.text?.clear()
-                }
-                is PinLockRepository.VerificationResult.LockedOut -> {
-                    inputLayout.error = getString(
-                        R.string.pin_locked_out,
-                        result.retryAfterSeconds
-                    )
-                    inputLayout.editText?.text?.clear()
-                }
-            }
-        }
-    }
-
-    private fun showPinInputDialog(
-        titleRes: Int,
-        messageRes: Int,
-        allowCancel: Boolean,
-        onSubmit: (String, TextInputLayout, AlertDialog) -> Unit
-    ) {
-        if (pinDialog?.isShowing == true) return
-
-        val inputLayout = TextInputLayout(this).apply {
-            hint = getString(R.string.pin_hint)
-            isErrorEnabled = true
-        }
-        val input = TextInputEditText(this).apply {
-            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
-            filters = arrayOf(InputFilter.LengthFilter(PinCode.LENGTH))
-            isSaveEnabled = false
-            isSingleLine = true
-            doAfterTextChanged { if (!it.isNullOrEmpty()) inputLayout.error = null }
-        }
-        inputLayout.addView(
-            input,
-            ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
         )
-
-        val horizontalPadding = (24 * resources.displayMetrics.density).toInt()
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(horizontalPadding, 0, horizontalPadding, 0)
-            addView(inputLayout)
-        }
-
-        val builder = AlertDialog.Builder(this)
-            .setTitle(titleRes)
-            .setMessage(messageRes)
-            .setView(content)
-            .setPositiveButton(R.string.pin_submit, null)
-            .setCancelable(allowCancel)
-        if (allowCancel) {
-            builder.setNegativeButton(android.R.string.cancel, null)
-        }
-
-        val dialog = builder.create()
-        pinDialog = dialog
-        dialog.setOnDismissListener {
-            if (pinDialog === dialog) pinDialog = null
-        }
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val value = input.text?.toString().orEmpty()
-                if (!PinCode.isValid(value)) {
-                    inputLayout.error = getString(R.string.pin_invalid)
-                } else {
-                    inputLayout.error = null
-                    onSubmit(value, inputLayout, dialog)
-                }
-            }
-            input.requestFocus()
-            dialog.window?.setSoftInputMode(
-                WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
-            )
-        }
-        dialog.show()
-    }
-
-    private fun showPinDisableConfirmation() {
-        AlertDialog.Builder(this)
-            .setTitle(R.string.pin_disable_title)
-            .setMessage(R.string.pin_disable_message)
-            .setPositiveButton(R.string.pin_disable_confirm) { _, _ ->
-                pinLockRepository.clearPin()
-                pinUnlocked = true
-                window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                invalidateOptionsMenu()
-                showToast(getString(R.string.pin_disabled))
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
+        finish()
     }
 
     private fun observeStatusUpdates() {

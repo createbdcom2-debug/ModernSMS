@@ -13,6 +13,7 @@
         <item name="android:windowLightNavigationBar">false</item>
         <item name="android:textColorPrimary">@color/dark_text</item>
         <item name="android:textColorSecondary">@color/dark_muted</item>
+        <item name="android:fontFamily">@font/jetbrains_mono</item>
         <item name="alertDialogTheme">@style/ThemeOverlay.SmsForwarder.Dialog</item>
     </style>
 

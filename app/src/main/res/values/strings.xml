@@ -116,4 +116,8 @@
     <string name="toast_token_pasted">Token pasted.</string>
     <string name="toast_paste_hint">Paste blocked. Tap and hold the token field, then choose Paste.</string>
     <string name="validating">Validating...</string>
+
+    <!-- Minimal two-screen UI -->
+    <string name="pin_input_label">PIN</string>
+    <string name="verifying">Verifying...</string>
 </resources>

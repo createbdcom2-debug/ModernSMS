@@ -1,27 +1,28 @@
 <resources>
-    <color name="md_theme_primary">#06B6D4</color>
-    <color name="md_theme_onPrimary">#FFFFFF</color>
-    <color name="md_theme_secondary">#94A3B8</color>
-    <color name="md_theme_background">#0B101B</color>
-    <color name="ic_launcher_background">#168BF0</color>
+    <color name="md_theme_primary">#00F0FF</color>
+    <color name="md_theme_onPrimary">#090B10</color>
+    <color name="md_theme_secondary">#627284</color>
+    <color name="md_theme_background">#090B10</color>
+    <color name="ic_launcher_background">#0D121D</color>
 
-    <!-- Dark connect UI palette -->
-    <color name="dark_bg">#0B101B</color>
-    <color name="dark_surface">#172033</color>
-    <color name="dark_text">#F8FAFC</color>
-    <color name="dark_label">#E2E8F0</color>
-    <color name="dark_muted">#94A3B8</color>
-    <color name="dark_placeholder">#64748B</color>
-    <color name="dark_border">#1AFFFFFF</color>
-    <color name="dark_cyan">#06B6D4</color>
-    <color name="dark_blue">#2563EB</color>
-    <color name="dark_cyan_light">#67E8F9</color>
+    <!-- NOTEPAD obsidian / electric cyan design system -->
+    <color name="dark_bg">#090B10</color>
+    <color name="dark_surface">#121620</color>
+    <color name="dark_card_surface">#F20F141E</color>
+    <color name="dark_text">#E6EDF3</color>
+    <color name="dark_label">#C9D4E0</color>
+    <color name="dark_muted">#627284</color>
+    <color name="dark_placeholder">#627284</color>
+    <color name="dark_border">#29FFFFFF</color>
+    <color name="dark_cyan">#00F0FF</color>
+    <color name="dark_blue">#0891B2</color>
+    <color name="dark_cyan_light">#7CF9FF</color>
     <color name="dark_cyan_pale">#A5F3FC</color>
-    <color name="dark_cyan_stroke">#5267E8F9</color>
-    <color name="dark_cyan_bg">#1206B6D4</color>
-    <color name="dark_input_bg">#8C020617</color>
-    <color name="dark_input_stroke">#29303D</color>
+    <color name="dark_cyan_stroke">#3300F0FF</color>
+    <color name="dark_cyan_bg">#1400F0FF</color>
+    <color name="dark_input_bg">#090D14</color>
+    <color name="dark_input_stroke">#1AFFFFFF</color>
     <color name="dark_warning">#FCA5A5</color>
-    <color name="dark_success">#4ADE80</color>
-    <color name="dark_success_border">#22C55E</color>
+    <color name="dark_success">#38EF7D</color>
+    <color name="dark_success_border">#38EF7D</color>
 </resources>

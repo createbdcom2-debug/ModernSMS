@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <declare-styleable name="GradientTextView">
+        <attr name="gradientTop" format="color" />
+        <attr name="gradientMiddle" format="color" />
+        <attr name="gradientBottom" format="color" />
+        <attr name="glowColor" format="color" />
+        <attr name="glowRadius" format="dimension" />
+    </declare-styleable>
+</resources>

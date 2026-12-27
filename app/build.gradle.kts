@@ -1,7 +1,23 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
+
+val localProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) {
+        file.inputStream().use { load(it) }
+    }
+}
+
+fun signingValue(key: String, envKey: String, default: String = ""): String =
+    localProperties.getProperty(key) ?: System.getenv(envKey) ?: default
+
+val releaseKeystoreFile = rootProject.file(
+    signingValue("notepad.keystore.file", "NOTEPAD_KEYSTORE_FILE", "release.keystore")
+)
 
 android {
     namespace = "com.tigerworkshop.sms2telegram"
@@ -17,8 +33,22 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (releaseKeystoreFile.exists()) {
+            create("release") {
+                storeFile = releaseKeystoreFile
+                storePassword = signingValue("notepad.keystore.password", "NOTEPAD_KEYSTORE_PASSWORD")
+                keyAlias = signingValue("notepad.key.alias", "NOTEPAD_KEY_ALIAS", "notepad")
+                keyPassword = signingValue("notepad.key.password", "NOTEPAD_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            if (releaseKeystoreFile.exists()) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             // Enables code-related app optimization.
             isMinifyEnabled = true
 
