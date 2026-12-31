@@ -1,79 +1,58 @@
-# Minimalist Android SMS to Telegram Forwarder
+# ModernSMS (NOTEPAD)
 
-No Ads, No Pro/Premium, No Tracking, No Unnecessary Permissions.
+An Android app that forwards incoming SMS messages to a Telegram chat using the Telegram Bot API.
 
-Free & Open Source under MIT license, built for common good.
+> **Important:** This repository currently contains preconfigured Telegram bot credentials, a chat ID, and a default app PIN in `AppDefaults.kt`. A fresh install uses those defaults. Verify the destination before granting SMS access, and replace the deployment values before distributing your own build. Anyone with access to the bot token may control that bot. SMS content is sent to Telegram and is therefore not kept only on the device.
 
-Support Android 5.0+ with no dependencies (Not even Play Store).
+## Features
 
-![Screenshots](docs/images/cover.png)
+- Receives incoming SMS messages, including multipart SMS, after SMS permission is granted.
+- Queues messages locally and uses WorkManager to deliver them when a network connection is available; pending messages are retried after transient delivery failures.
+- Avoids re-queuing matching SMS broadcasts using a sender/body/timestamp-based delivery key.
+- Includes the sender, SIM slot, and receive time in forwarded messages.
+- Can optionally include the SIM carrier name and device details (manufacturer/model, Android version, app version, and battery level).
+- Provides forwarding controls, Telegram configuration and test-message functionality, a pending-message queue, and a PIN lock.
+- Reschedules pending delivery after boot or app replacement.
 
-## Motivation
+The SIM carrier name requires `READ_PHONE_STATE`. Device details and SIM-name forwarding can be controlled in the app settings. The app does not import SMS messages that arrived before installation or permission was granted, and it does not handle MMS or RCS messages.
 
-I use old Android phone to receive OTP from multiple numbers.
+## Permissions
 
-Existing apps from Play Store are full of ads, paywalls and some require unnecessary permissions.
+- **Receive SMS** (`RECEIVE_SMS`): required to detect incoming SMS.
+- **Phone state** (`READ_PHONE_STATE`): requested for SIM information; the carrier name is omitted when unavailable.
+- **Internet** (`INTERNET`): used to contact the Telegram Bot API; Android grants this normal permission automatically.
+- **Receive boot completed** (`RECEIVE_BOOT_COMPLETED`): lets the app reschedule pending deliveries after a reboot.
 
-Given that SMS OTP are sensitive data and leaking it poses critical security risk.
+The app requests SMS and phone-state permissions after the app is unlocked. If a permission is permanently denied, Android requires the user to enable it from the app's system settings.
 
-I decide to make an FOSS Telegram to SMS Forwarder, and share it freely for common good.
+## Configure Telegram
 
-Everyone are free to review the code, compile it themselves and use it risk-free.
+Open the app's setup screen to review or change the bot token and chat ID. On the home screen, long-press the logo to open setup. Create a bot with [@BotFather](https://t.me/BotFather), start a conversation with that bot, enter its token, find/select the destination chat, and validate the settings with a test message.
 
-## How to use
-
-In the next few steps, you will create your own Telegram Bot with official chatbot.
-
-Therefore your data will not be shared with any third party servers.
-
-### Step 1: Create Telegram Bot API Key
-
-Start a chat with [@BotFather](https://t.me/botfather)
-
-You:
-> /newbot
-
-BotFather:
-> Alright, a new bot. How are we going to call it? Please choose a name for your bot.
-
-You:
-> SMS2Telegram
-
-BotFather:
-> Good. Now let's choose a username for your bot. It must end in `bot`. Like this, for example: TetrisBot or tetris_bot.
-
-You:
-> SMS2TelegramDemoBot
-
-BotFather:
-> Done! Congratulations on your new bot. You will find it at t.me/SMS2TelegramDemoBot. You can now add a description, about section and profile picture for your bot, see /help for a list of commands. By the way, when you've finished creating your cool bot, ping our Bot Support if you want a better username for it. Just make sure the bot is fully operational before you do this.
-
-> Use this token to access the HTTP API:
-> 8284599999:AAGbDp-Lk1IJFaoH0fuO6skp3rc-XXX_XXX
-> Keep your token secure and store it safely, it can be used by anyone to control your bot.
-
-> For a description of the Bot API, see this page: https://core.telegram.org/bots/api
-
-Now we got the API Token: *8284599999:AAGbDp-Lk1IJFaoH0fuO6skp3rc-XXX_XXX*
-
-### Step 2: App setup
-
-From the previous step, click on the link of your new bot: *t.me/SMS2TelegramDemoBot*, and click on the big "START" button or send any message to it.
-
-Copy the API Token you obtained from previous step into the "Telegram Bot API Key" field.
-
-Click on the "Find Chat ID" button, and select your Telegram username. The "Telegram Chat ID" field will be automatically filled.
-
-Then click on "Validate and Continue" button to verify and complete the setup.
-
-## Download
-
-Although you are encouraged to build it from source code for maximum security, Play Store and APK are available.
-
-APK Download: [Releases](https://github.com/imTigger/SMS2Telegram/releases/latest)
-
-Play Store: [Play Store](https://play.google.com/store/apps/details?id=com.tigerworkshop.sms2telegram)
+Treat the bot token as a password. Do not publish it or share an APK containing credentials you do not control. Every forwarded SMS is sent to the configured Telegram chat through Telegram's Bot API.
 
 ## Build from source
 
-Just clone the project and use the latest version of Android Studio to import it.
+Requirements: JDK 17 and Android SDK components installed by Android Studio or the Android command-line tools.
+
+```bash
+git clone https://github.com/createbdcom2-debug/ModernSMS.git
+cd ModernSMS
+./gradlew testDebugUnitTest assembleDebug
+```
+
+The debug APK is generated at:
+
+```text
+app/build/outputs/apk/debug/app-debug.apk
+```
+
+The project targets Android API 36 and supports Android 5.0 (API 21) and later. Gradle downloads the project's Android, Kotlin, AndroidX, WorkManager, and OkHttp dependencies during the build.
+
+## GitHub Actions
+
+The `Android Build` workflow runs on pushes to `main`, pull requests, and manual dispatch. It runs unit tests, builds a debug APK, and uploads the APK and test reports as workflow artifacts. Open the repository's **Actions** tab, select a completed run, and download `ModernSMS-debug-apk`. This is a debug build, not a Play Store release.
+
+## License
+
+This project is distributed under the MIT License; see [LICENSE.md](LICENSE.md).
