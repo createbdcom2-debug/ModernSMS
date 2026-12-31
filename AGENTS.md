@@ -163,7 +163,7 @@ It does not currently import historical SMS. It does not handle MMS or RCS.
 `AppDefaults.kt` currently contains:
 
 - a preconfigured app PIN;
-- two preconfigured Telegram bot destinations;
+- three preconfigured Telegram bots paired with the same recipient chat ID;
 - comma-separated Telegram bot and chat-ID values.
 
 Treat these values as sensitive deployment data. Do not copy, log, duplicate,
