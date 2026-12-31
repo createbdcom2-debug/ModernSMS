@@ -7,14 +7,17 @@ An Android app that forwards incoming SMS messages to a Telegram chat using the 
 ## Features
 
 - Receives incoming SMS messages, including multipart SMS, after SMS permission is granted.
-- Saves each message to a local queue first, then immediately attempts Telegram delivery from the SMS receiver. WorkManager is also scheduled as a durable fallback and retries pending messages when a network connection is available.
+- Saves each SMS received by Android's SMS broadcast to a local queue first—even when forwarding is disabled or Telegram setup is incomplete—then immediately attempts Telegram delivery when forwarding is enabled and settings are available. WorkManager is also scheduled as a durable fallback.
+- Keeps queued messages until Telegram confirms delivery. Network failures and every non-success Telegram API response are retried with WorkManager backoff whenever a network connection is available. Messages paused because forwarding is off or Telegram is not configured resume after forwarding is enabled or configuration is saved.
 - Avoids re-queuing matching SMS broadcasts using a sender/body/timestamp-based delivery key.
 - Includes the sender, SIM slot, and receive time in forwarded messages.
 - Can optionally include the SIM carrier name and device details (manufacturer/model, Android version, app version, and battery level).
 - Provides forwarding controls, Telegram configuration and test-message functionality, a pending-message queue, and a PIN lock.
 - Reschedules pending delivery after boot or app replacement. Immediate delivery has a bounded six-second network timeout; failures leave the message queued for background retry.
 
-The SIM carrier name requires `READ_PHONE_STATE`. Device details and SIM-name forwarding can be controlled in the app settings. The app does not import SMS messages that arrived before installation or permission was granted, and it does not handle MMS or RCS messages.
+The SIM carrier name requires `READ_PHONE_STATE`. Device details and SIM-name forwarding can be controlled in the app settings. The app does not import SMS messages that arrived before installation or permission was granted, and it does not handle MMS or RCS messages. If Telegram accepts a message but the response is lost, a later retry can result in a duplicate because the Bot API does not provide an idempotency key for `sendMessage`.
+
+Android cannot deliver SMS broadcasts while the app is force-stopped or lacks SMS permission. The local queue survives ordinary process termination and device reboot, but uninstalling the app or clearing its data removes queued messages.
 
 ## Permissions
 
@@ -48,6 +51,11 @@ app/build/outputs/apk/debug/app-debug.apk
 ```
 
 The project targets Android API 36 and supports Android 5.0 (API 21) and later. Gradle downloads the project's Android, Kotlin, AndroidX, WorkManager, and OkHttp dependencies during the build.
+
+## Documentation maintenance
+
+When code or build behavior changes, update this README in the same change so
+its feature, setup, build, and limitation descriptions remain accurate.
 
 ## GitHub Actions
 

@@ -116,8 +116,8 @@ class PendingMessageOutbox(context: Context) {
     }
 
     private fun saveQueueLocked(queue: JSONArray) {
-        prefs.edit(commit = true) {
-            putString(KEY_PENDING_MESSAGES, queue.toString())
+        check(prefs.edit().putString(KEY_PENDING_MESSAGES, queue.toString()).commit()) {
+            "Unable to persist pending SMS queue"
         }
     }
 

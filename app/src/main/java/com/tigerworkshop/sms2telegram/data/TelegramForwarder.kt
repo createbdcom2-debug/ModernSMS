@@ -1,6 +1,7 @@
 package com.tigerworkshop.sms2telegram.data
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 import okhttp3.FormBody
 import okhttp3.OkHttpClient
@@ -19,19 +20,17 @@ class TelegramForwarder(
         message: String,
         timeoutMillis: Long? = null
     ): Result<Unit> = withContext(Dispatchers.IO) {
-        val safeMessage = message.take(MAX_MESSAGE_LENGTH)
-        val url = "https://api.telegram.org/bot${token}/sendMessage"
-        val body = FormBody.Builder()
-            .add("chat_id", chatId)
-            .add("text", safeMessage)
-            .build()
-
-        val request = Request.Builder()
-            .url(url)
-            .post(body)
-            .build()
-
         return@withContext try {
+            val safeMessage = message.take(MAX_MESSAGE_LENGTH)
+            val url = "https://api.telegram.org/bot${token}/sendMessage"
+            val body = FormBody.Builder()
+                .add("chat_id", chatId)
+                .add("text", safeMessage)
+                .build()
+            val request = Request.Builder()
+                .url(url)
+                .post(body)
+                .build()
             val call = client.newCall(request)
             timeoutMillis?.let { call.timeout().timeout(it, TimeUnit.MILLISECONDS) }
             call.execute().use { response ->
@@ -46,8 +45,10 @@ class TelegramForwarder(
                     )
                 }
             }
-        } catch (ioe: IOException) {
-            Result.failure(ioe)
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (exception: Exception) {
+            Result.failure(exception)
         }
     }
 
@@ -101,15 +102,7 @@ class TelegramForwarder(
         private const val MAX_MESSAGE_LENGTH = 3900
 
         fun shouldRetry(throwable: Throwable?): Boolean {
-            return when (throwable) {
-                is TelegramApiException -> {
-                    throwable.statusCode == 408 ||
-                        throwable.statusCode == 429 ||
-                        throwable.statusCode in 500..599
-                }
-                is IOException -> true
-                else -> false
-            }
+            return throwable is Exception
         }
 
         private val defaultClient: OkHttpClient by lazy {

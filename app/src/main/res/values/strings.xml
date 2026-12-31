@@ -18,7 +18,7 @@
     <string name="test_message_body">NOTEPAD Test Message.</string>
     <string name="test_message_success">Test message sent to Telegram</string>
     <string name="test_message_error">Failed to send test message: %1$s</string>
-    <string name="forwarding_disabled_status">Forwarding disabled. SMS will not be sent.</string>
+    <string name="forwarding_disabled_status">Forwarding is off. New SMS messages stay queued until forwarding is enabled.</string>
     <string name="off">Off</string>
     <string name="on">On</string>
     <string name="how_to_use">How to Use?</string>

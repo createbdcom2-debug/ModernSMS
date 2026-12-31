@@ -81,18 +81,6 @@ class SmsReceiver : BroadcastReceiver() {
             StatusUpdateBus.notifyUpdated()
         }
 
-        if (!repository.isForwardingEnabled()) {
-            repository.saveLastForwardStatus("${timeFormatter.format(Date())}: Forwarding disabled, SMS ignored")
-            notifyStatusUpdated()
-            return
-        }
-
-        if (repository.loadSettings() == null) {
-            repository.saveLastForwardStatus("${timeFormatter.format(Date())}: Incomplete settings: Missing API token or Chat ID")
-            notifyStatusUpdated()
-            return
-        }
-
         val messages = Telephony.Sms.Intents.getMessagesFromIntent(intent).orEmpty()
         if (messages.isEmpty()) {
             repository.saveLastForwardStatus("No SMS payload detected.")

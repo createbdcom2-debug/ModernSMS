@@ -89,24 +89,28 @@ message is removed only after Telegram returns a successful response. WorkManage
 and immediate sends use a shared coroutine mutex to avoid concurrent processing
 within the app process.
 
-`SmsReceiver` currently returns without forwarding if forwarding is disabled or
-Telegram settings are incomplete. That behavior must not be accidentally
-changed unless the task explicitly requests the excluded behavior.
-
 ### Offline delivery
 
-Pending messages must remain queued after network or Telegram failures.
+Every received SMS must be persisted to the outbox before attempting delivery,
+including when forwarding is disabled or Telegram configuration is absent.
 Only remove a pending message after a successful Telegram HTTP response.
+Forwarding disabled or missing configuration pauses delivery without dropping
+messages; enabling forwarding or saving a valid configuration must schedule the
+pending queue.
 
 Telegram retry status handling is defined in `TelegramForwarder.shouldRetry()`.
 Any worker, retry, or API change must preserve the distinction between:
 
 - transient retryable failures;
-- permanent API failures;
+- permanent API failures (keep queued and retry until success or configuration
+  is corrected);
 - disabled forwarding;
 - missing Telegram configuration.
 
-Do not use silent success for a failed delivery.
+All unsuccessful Telegram HTTP responses and request/network exceptions must
+remain queued and trigger retry with WorkManager backoff. Do not use silent
+success for a failed delivery. Telegram does not offer sendMessage idempotency,
+so a timeout after Telegram accepts a request can produce a duplicate on retry.
 
 ### Duplicate protection
 
@@ -306,6 +310,10 @@ source or logs. Keep workflow permissions minimal.
 ## Git and Change Workflow
 
 - Work from the repository root.
+- **Whenever code or build behavior changes, update `README.md` in the same
+  change to describe user-visible behavior, setup/build impact, and important
+  limitations.** If no README update is appropriate, explain why in the final
+  handoff.
 - Preserve unrelated user changes.
 - Do not revert unrelated files.
 - Use focused commits.
