@@ -399,7 +399,7 @@ class HomeActivity : AppCompatActivity() {
         hideKeyboard()
 
         // Only open the configuration wizard if the built-in settings were deliberately cleared.
-        if (!hasAutoOpenedSetup && settingsRepository.loadSettings() == null) {
+        if (!hasAutoOpenedSetup && settingsRepository.loadDestinations().isEmpty()) {
             hasAutoOpenedSetup = true
             openSetup()
         }

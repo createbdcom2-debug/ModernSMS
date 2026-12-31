@@ -154,12 +154,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun initWizardInitialStep() {
-        val settings = settingsRepository.loadSettings()
-        val hasSettings = settings != null
-        if (hasSettings) {
-            binding.inputToken.setText(settings!!.apiToken)
-            binding.inputChatId.setText(settings.chatId)
-        }
+        val rawSettings = settingsRepository.loadRawSettings()
+        val hasSettings = settingsRepository.loadDestinations().isNotEmpty()
+        binding.inputToken.setText(rawSettings.apiToken)
+        binding.inputChatId.setText(rawSettings.chatId)
         binding.buttonGetChatId.isEnabled = !binding.inputToken.text.isNullOrBlank()
 
         val hasPermission = hasSmsPermission()
@@ -369,21 +367,29 @@ class MainActivity : AppCompatActivity() {
     private fun validateAndContinue() {
         val token = binding.inputToken.text?.toString()?.trim().orEmpty()
         val chatId = binding.inputChatId.text?.toString()?.trim().orEmpty()
+        val tokens = SettingsRepository.parseList(token)
+        val chatIds = SettingsRepository.parseList(chatId)
 
         var hasError = false
 
-        if (token.isBlank()) {
+        if (tokens.isEmpty()) {
             binding.inputLayoutToken.error = getString(R.string.hint_api_token)
             hasError = true
         } else {
             binding.inputLayoutToken.error = null
         }
 
-        if (chatId.isBlank()) {
+        if (chatIds.isEmpty()) {
             binding.inputLayoutChatId.error = getString(R.string.error_chat_id_required)
             hasError = true
         } else {
             binding.inputLayoutChatId.error = null
+        }
+
+        if (tokens.size != chatIds.size) {
+            binding.inputLayoutChatId.error =
+                getString(R.string.error_token_chatid_count_mismatch)
+            hasError = true
         }
 
         if (hasError) return
@@ -392,33 +398,25 @@ class MainActivity : AppCompatActivity() {
             binding.buttonValidateAndContinue.isEnabled = false
             binding.buttonValidateAndContinue.text = getString(R.string.validating)
             try {
-                val result = telegramForwarder.sendMessage(
-                    token = token,
-                    chatId = chatId,
-                    message = getString(R.string.test_message_body)
-                )
+                settingsRepository.saveSettings(token, chatId)
+                if (pendingMessageOutbox.pendingCount() > 0 &&
+                    settingsRepository.isForwardingEnabled()
+                ) {
+                    TelegramDeliveryWorker.enqueue(this@MainActivity)
+                }
 
-                if (result.isSuccess) {
-                    // Save settings only when validation passes
-                    settingsRepository.saveSettings(token, chatId)
-                    val successText = timeFormatter.format(Date()) + " " + getString(R.string.test_message_success)
-                    settingsRepository.saveLastForwardStatus(successText)
-                    if (pendingMessageOutbox.pendingCount() > 0 && settingsRepository.isForwardingEnabled()) {
-                        TelegramDeliveryWorker.enqueue(this@MainActivity)
-                    }
-
-                    showToast(getString(R.string.step1_completed))
-
-                    updateLastStatus()
-
-                    // Proceed to next step depending on permission state
-                    if (hasSmsPermission()) {
-                        showStep(WizardStep.STEP3_SUMMARY)
-                    } else {
-                        showStep(WizardStep.STEP2_PERMISSION)
-                    }
-                } else {
-                    val errorMessage = result.exceptionOrNull()?.localizedMessage ?: "unknown error"
+                val testResults = tokens.indices.map { index ->
+                    telegramForwarder.sendMessage(
+                        token = tokens[index],
+                        chatId = chatIds[index],
+                        message = getString(R.string.test_message_body)
+                    )
+                }
+                val successfulTests = testResults.count { it.isSuccess }
+                val failedTest = testResults.firstOrNull { it.isFailure }
+                if (successfulTests == 0) {
+                    val errorMessage =
+                        failedTest?.exceptionOrNull()?.localizedMessage ?: "unknown error"
                     val errorText = timeFormatter.format(Date()) + " " + getString(
                         R.string.test_message_error,
                         errorMessage
@@ -426,6 +424,35 @@ class MainActivity : AppCompatActivity() {
                     settingsRepository.saveLastForwardStatus(errorText)
                     showToast(errorMessage, Toast.LENGTH_LONG)
                     updateLastStatus()
+                    return@launch
+                }
+
+                val statusText = if (successfulTests == testResults.size) {
+                    timeFormatter.format(Date()) + " " + getString(R.string.test_message_success)
+                } else {
+                    timeFormatter.format(Date()) + " " + getString(
+                        R.string.telegram_partial_validation,
+                        successfulTests,
+                        testResults.size
+                    )
+                }
+                settingsRepository.saveLastForwardStatus(statusText)
+                showToast(
+                    if (successfulTests == testResults.size) {
+                        getString(R.string.step1_completed)
+                    } else {
+                        getString(
+                            R.string.telegram_partial_validation,
+                            successfulTests,
+                            testResults.size
+                        )
+                    }
+                )
+                updateLastStatus()
+                if (hasSmsPermission()) {
+                    showStep(WizardStep.STEP3_SUMMARY)
+                } else {
+                    showStep(WizardStep.STEP2_PERMISSION)
                 }
             } finally {
                 binding.buttonValidateAndContinue.isEnabled = true
@@ -555,7 +582,8 @@ class MainActivity : AppCompatActivity() {
 
         val pendingCount = pendingMessageOutbox.pendingCount()
         binding.buttonRetryPending.isEnabled =
-            pendingCount > 0 && forwardingEnabled && settingsRepository.loadSettings() != null
+            pendingCount > 0 && forwardingEnabled &&
+                settingsRepository.loadDestinations().isNotEmpty()
     }
 
     private fun sendTestMessage() {
@@ -607,7 +635,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        if (settingsRepository.loadSettings() == null) {
+        if (settingsRepository.loadDestinations().isEmpty()) {
             showToast(getString(R.string.label_not_configured))
             updateLastStatus()
             return
@@ -649,8 +677,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun fetchChatIds() {
-        val token = binding.inputToken.text?.toString()?.trim().orEmpty()
-        if (token.isBlank()) {
+        val token = SettingsRepository.parseList(
+            binding.inputToken.text?.toString()
+        ).firstOrNull()
+        if (token == null) {
             binding.inputLayoutToken.error = getString(R.string.hint_api_token)
             return
         }
@@ -700,7 +730,15 @@ class MainActivity : AppCompatActivity() {
             .setTitle(R.string.chat_id_selection_title)
             .setItems(entries) { _, which ->
                 val selected = chats[which]
-                binding.inputChatId.setText(selected.id.toString())
+                val chatIds = SettingsRepository.parseList(
+                    binding.inputChatId.text?.toString()
+                ).toMutableList()
+                if (chatIds.isEmpty()) {
+                    chatIds.add(selected.id.toString())
+                } else {
+                    chatIds[0] = selected.id.toString()
+                }
+                binding.inputChatId.setText(chatIds.joinToString(", "))
                 binding.inputLayoutChatId.error = null
                 showToast(getString(R.string.chat_id_selected))
             }

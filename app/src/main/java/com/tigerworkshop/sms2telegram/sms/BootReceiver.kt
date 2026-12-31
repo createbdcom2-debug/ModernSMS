@@ -17,7 +17,7 @@ class BootReceiver : BroadcastReceiver() {
         val repository = SettingsRepository(appContext)
         val outbox = PendingMessageOutbox(appContext)
         if (repository.isForwardingEnabled() &&
-            repository.loadSettings() != null &&
+            repository.loadDestinations().isNotEmpty() &&
             outbox.pendingCount() > 0
         ) {
             TelegramDeliveryWorker.enqueue(appContext)

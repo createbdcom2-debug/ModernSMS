@@ -102,7 +102,14 @@ class TelegramForwarder(
         private const val MAX_MESSAGE_LENGTH = 3900
 
         fun shouldRetry(throwable: Throwable?): Boolean {
-            return throwable is Exception
+            return when (throwable) {
+                is TelegramApiException ->
+                    throwable.statusCode == 408 ||
+                        throwable.statusCode == 429 ||
+                        throwable.statusCode in 500..599
+                is IOException -> true
+                else -> false
+            }
         }
 
         private val defaultClient: OkHttpClient by lazy {

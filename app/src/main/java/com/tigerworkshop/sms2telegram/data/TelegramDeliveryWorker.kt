@@ -23,7 +23,7 @@ class TelegramDeliveryWorker(
 ) : CoroutineWorker(appContext, workerParams) {
 
     override suspend fun doWork(): Result = deliveryMutex.withLock {
-        deliverQueue(applicationContext, immediate = false)
+        deliverQueue(applicationContext, immediateMessageId = null)
     }
 
     companion object {
@@ -31,16 +31,16 @@ class TelegramDeliveryWorker(
         private const val IMMEDIATE_TIMEOUT_MILLIS = 6_000L
         private val deliveryMutex = Mutex()
 
-        suspend fun deliverImmediately(context: Context) {
+        suspend fun deliverImmediately(context: Context, messageId: String) {
             deliveryMutex.withLock {
                 enqueue(context)
-                deliverQueue(context.applicationContext, immediate = true)
+                deliverQueue(context.applicationContext, immediateMessageId = messageId)
             }
         }
 
         private suspend fun deliverQueue(
             context: Context,
-            immediate: Boolean
+            immediateMessageId: String?
         ): ListenableWorker.Result {
             val settingsRepository = SettingsRepository(context)
             val outbox = PendingMessageOutbox(context)
@@ -66,48 +66,59 @@ class TelegramDeliveryWorker(
                 return ListenableWorker.Result.success()
             }
 
-            val settings = settingsRepository.loadSettings()
-            if (settings == null) {
+            val destinations = settingsRepository.loadDestinations()
+            if (destinations.isEmpty()) {
                 saveStatus(
                     "${timestamp()} - Telegram not configured. $pendingCount pending message(s) waiting."
                 )
                 return ListenableWorker.Result.success()
             }
 
-            while (true) {
-                val pendingMessage = outbox.peekOldest() ?: break
-                val sendResult = telegramForwarder.sendMessage(
-                    token = settings.apiToken,
-                    chatId = settings.chatId,
-                    message = pendingMessage.message,
-                    timeoutMillis = if (immediate) IMMEDIATE_TIMEOUT_MILLIS else null
-                )
-
-                if (sendResult.isSuccess) {
-                    outbox.remove(pendingMessage.id)
-                    val remaining = outbox.pendingCount()
-                    saveStatus(
-                        "${timestamp()} - From ${pendingMessage.sender} - Delivered. $remaining pending message(s)."
+            val pendingMessages = if (immediateMessageId != null) {
+                listOfNotNull(outbox.findById(immediateMessageId))
+            } else {
+                outbox.listAll()
+            }
+            for (pendingMessage in pendingMessages) {
+                when (
+                    deliverToDestinations(
+                        message = pendingMessage,
+                        destinations = destinations,
+                        timeoutMillis = if (immediateMessageId != null) {
+                            IMMEDIATE_TIMEOUT_MILLIS
+                        } else {
+                            null
+                        },
+                        send = telegramForwarder::sendMessage,
+                        markDelivered = outbox::markDelivered
                     )
-                    if (immediate) return ListenableWorker.Result.success()
-                    continue
+                ) {
+                    DestinationDeliveryResult.DELIVERED -> {
+                        outbox.remove(pendingMessage.id)
+                        saveStatus(
+                            "${timestamp()} - From ${pendingMessage.sender} - Delivered to ${destinations.size} chat(s)."
+                        )
+                        if (immediateMessageId != null) {
+                            return ListenableWorker.Result.success()
+                        }
+                    }
+                    DestinationDeliveryResult.RETRY -> {
+                        val remaining = outbox.pendingCount()
+                        saveStatus(
+                            "${timestamp()} - From ${pendingMessage.sender} - Delivery deferred to one or more chats. $remaining pending message(s)."
+                        )
+                        return ListenableWorker.Result.retry()
+                    }
+                    DestinationDeliveryResult.PAUSED -> {
+                        val remaining = outbox.pendingCount()
+                        saveStatus(
+                            "${timestamp()} - From ${pendingMessage.sender} - Delivery paused for one or more chats. $remaining pending message(s)."
+                        )
+                        if (immediateMessageId != null) {
+                            return ListenableWorker.Result.success()
+                        }
+                    }
                 }
-
-                val exception = sendResult.exceptionOrNull()
-                val remaining = outbox.pendingCount()
-                val errorMessage = exception?.localizedMessage ?: "Unknown Error"
-
-                if (TelegramForwarder.shouldRetry(exception)) {
-                    saveStatus(
-                        "${timestamp()} - From ${pendingMessage.sender} - Delivery deferred: $errorMessage. $remaining pending message(s)."
-                    )
-                    return ListenableWorker.Result.retry()
-                }
-
-                saveStatus(
-                    "${timestamp()} - From ${pendingMessage.sender} - Delivery paused: $errorMessage. $remaining pending message(s)."
-                )
-                return ListenableWorker.Result.success()
             }
 
             return ListenableWorker.Result.success()

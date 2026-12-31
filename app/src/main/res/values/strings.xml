@@ -48,6 +48,8 @@
     <string name="chat_id_fetch_error">Unable to load chats: %1$s</string>
     <string name="chat_id_selected">Chat selected.</string>
     <string name="error_chat_id_required">Please enter/select a Chat ID.</string>
+    <string name="error_token_chatid_count_mismatch">Enter the same number of bot tokens and chat IDs in matching order.</string>
+    <string name="telegram_partial_validation">Telegram test succeeded for %1$d of %2$d destinations. Failed destinations remain saved for retry.</string>
     <string name="reset_app">Reset App</string>
     <string name="sms_permission_granted">✅ SMS Permission Granted</string>
     <string name="sms_permission_not_granted">SMS Permission Not Granted</string>

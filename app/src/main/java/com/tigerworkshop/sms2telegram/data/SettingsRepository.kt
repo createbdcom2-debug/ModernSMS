@@ -13,7 +13,21 @@ class SettingsRepository(context: Context) {
         }
     }
 
-    fun loadSettings(): TelegramSettings? {
+    fun loadDestinations(): List<TelegramDestination> {
+        val tokenRaw = if (prefs.contains(KEY_API_TOKEN)) {
+            prefs.getString(KEY_API_TOKEN, null)
+        } else {
+            AppDefaults.BOT_TOKEN
+        }
+        val chatRaw = if (prefs.contains(KEY_CHAT_ID)) {
+            prefs.getString(KEY_CHAT_ID, null)
+        } else {
+            AppDefaults.CHAT_ID
+        }
+        return parseDestinations(tokenRaw, chatRaw)
+    }
+
+    fun loadRawSettings(): TelegramSettings {
         val token = if (prefs.contains(KEY_API_TOKEN)) {
             prefs.getString(KEY_API_TOKEN, null)
         } else {
@@ -24,11 +38,13 @@ class SettingsRepository(context: Context) {
         } else {
             AppDefaults.CHAT_ID
         }
-        return if (!token.isNullOrBlank() && !chatId.isNullOrBlank()) {
-            TelegramSettings(token.trim(), chatId.trim())
-        } else {
-            null
-        }
+        return TelegramSettings(token.orEmpty(), chatId.orEmpty())
+    }
+
+    @Deprecated("Use loadDestinations() for delivery or loadRawSettings() to edit configuration.")
+    fun loadSettings(): TelegramSettings? {
+        val destination = loadDestinations().firstOrNull() ?: return null
+        return TelegramSettings(destination.apiToken, destination.chatId)
     }
 
     fun isFirstLaunch(): Boolean = prefs.getBoolean(KEY_FIRST_LAUNCH, true)
@@ -88,6 +104,22 @@ class SettingsRepository(context: Context) {
     )
 
     companion object {
+        internal fun parseDestinations(
+            tokenRaw: String?,
+            chatRaw: String?
+        ): List<TelegramDestination> {
+            val tokens = parseList(tokenRaw)
+            val chatIds = parseList(chatRaw)
+            if (tokens.isEmpty() || tokens.size != chatIds.size) return emptyList()
+
+            return tokens.zip(chatIds) { token, chatId ->
+                TelegramDestination(token, chatId)
+            }
+        }
+
+        internal fun parseList(raw: String?): List<String> =
+            raw.orEmpty().split(',').map { it.trim() }.filter { it.isNotBlank() }
+
         private const val PREFS_NAME = "sms_forwarder_prefs"
         private const val KEY_API_TOKEN = "api_token"
         private const val KEY_CHAT_ID = "chat_id"
@@ -99,3 +131,8 @@ class SettingsRepository(context: Context) {
         private const val KEY_SWITCH_DEFAULTS_APPLIED = "switch_defaults_applied"
     }
 }
+
+data class TelegramDestination(
+    val apiToken: String,
+    val chatId: String
+)

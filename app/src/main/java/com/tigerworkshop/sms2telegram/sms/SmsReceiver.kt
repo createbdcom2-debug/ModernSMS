@@ -133,7 +133,7 @@ class SmsReceiver : BroadcastReceiver() {
         val pendingResult = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
-                TelegramDeliveryWorker.deliverImmediately(appContext)
+                TelegramDeliveryWorker.deliverImmediately(appContext, queuedMessage.id)
             } catch (exception: Exception) {
                 Log.e("SmsReceiver", "Immediate delivery failed; queued work will retry", exception)
             } finally {

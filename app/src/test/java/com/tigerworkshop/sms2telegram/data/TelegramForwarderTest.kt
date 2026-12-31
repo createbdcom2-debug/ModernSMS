@@ -7,8 +7,8 @@ import org.junit.Test
 
 class TelegramForwarderTest {
     @Test
-    fun retriesEveryTelegramHttpFailureUntilDeliverySucceeds() {
-        listOf(400, 401, 403, 408, 429, 500, 503).forEach { statusCode ->
+    fun retriesTransientTelegramHttpFailures() {
+        listOf(408, 429, 500, 503).forEach { statusCode ->
             assertTrue(
                 "Expected HTTP $statusCode to be retried",
                 TelegramForwarder.shouldRetry(TelegramApiException(statusCode, "API failure"))
@@ -17,9 +17,19 @@ class TelegramForwarderTest {
     }
 
     @Test
-    fun retriesNetworkAndRequestExceptions() {
+    fun doesNotRetryPermanentTelegramHttpFailures() {
+        listOf(400, 401, 403).forEach { statusCode ->
+            assertFalse(
+                "Expected HTTP $statusCode to be paused",
+                TelegramForwarder.shouldRetry(TelegramApiException(statusCode, "API failure"))
+            )
+        }
+    }
+
+    @Test
+    fun retriesNetworkExceptionsButPausesInvalidRequests() {
         assertTrue(TelegramForwarder.shouldRetry(IOException("offline")))
-        assertTrue(TelegramForwarder.shouldRetry(IllegalArgumentException("invalid request")))
+        assertFalse(TelegramForwarder.shouldRetry(IllegalArgumentException("invalid request")))
     }
 
     @Test

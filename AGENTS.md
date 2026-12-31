@@ -56,6 +56,8 @@ Use the existing package structure instead of introducing unrelated architecture
   - `TelegramDeliveryWorker`: WorkManager network delivery loop.
   - `TelegramForwarder`: Telegram HTTP API requests and retry classification.
   - `SettingsRepository`: Telegram settings and forwarding preferences.
+  - `TelegramDestinationDelivery`: per-destination send, success tracking, and
+    retry/pause classification.
   - `PinLockRepository`: PIN storage, verification, lockout, and Android Keystore
     migration support.
   - `DeviceInfo`: manufacturer/model, Android, app version, and battery details.
@@ -101,16 +103,24 @@ pending queue.
 Telegram retry status handling is defined in `TelegramForwarder.shouldRetry()`.
 Any worker, retry, or API change must preserve the distinction between:
 
-- transient retryable failures;
-- permanent API failures (keep queued and retry until success or configuration
-  is corrected);
+- transient retryable failures (network exceptions, HTTP 408, 429, and 5xx);
+- permanent API failures (keep queued and pause until retry/configuration
+  correction);
 - disabled forwarding;
 - missing Telegram configuration.
 
 All unsuccessful Telegram HTTP responses and request/network exceptions must
-remain queued and trigger retry with WorkManager backoff. Do not use silent
-success for a failed delivery. Telegram does not offer sendMessage idempotency,
-so a timeout after Telegram accepts a request can produce a duplicate on retry.
+remain queued. Retry transient failures with WorkManager backoff; pause
+permanent 4xx failures without removing the message. Do not use silent success
+for a failed delivery. Telegram does not offer sendMessage idempotency, so a
+timeout after Telegram accepts a request can produce a duplicate on retry.
+
+Telegram settings may contain comma-separated bot tokens and chat IDs. Pair by
+position, reject empty/mismatched lists, and preserve the raw pair lists when
+editing. The setup chat lookup uses the first token/chat pair. Persist delivery
+success per destination as `index:chatId`; remove a queued SMS only after every
+currently configured destination confirms delivery. A permanent error for one
+destination must not prevent attempts to other destinations or later messages.
 
 ### Duplicate protection
 
@@ -223,6 +233,7 @@ Run all Gradle commands from the repository root.
 
 ```bash
 ./gradlew testDebugUnitTest
+./gradlew assembleDebugAndroidTest
 ./gradlew assembleDebug
 ```
 
@@ -230,6 +241,7 @@ Run all Gradle commands from the repository root.
 
 ```bat
 gradlew.bat testDebugUnitTest
+gradlew.bat assembleDebugAndroidTest
 gradlew.bat assembleDebug
 ```
 
@@ -289,7 +301,7 @@ The `Android Build` workflow:
 1. checks out the repository;
 2. installs JDK 17;
 3. configures the Android SDK;
-4. runs `testDebugUnitTest`;
+4. runs `testDebugUnitTest` and compiles Android instrumented tests;
 5. runs `assembleDebug`;
 6. uploads `app-debug.apk` and test reports.
 
