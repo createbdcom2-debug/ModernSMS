@@ -21,7 +21,7 @@ Enter matching lists such as `token1, token2` and `chat1, chat2`; each token is 
 
 The SIM carrier name requires `READ_PHONE_STATE`. Device details and SIM-name forwarding can be controlled in the app settings. The app does not import SMS messages that arrived before installation or permission was granted, and it does not handle MMS or RCS messages. Transient network errors and Telegram 408/429/5xx responses are retried with WorkManager backoff. Other Telegram API errors (typically invalid credentials or chat IDs) stay queued but are paused until settings are corrected or delivery is manually retried. If Telegram accepts a message but the response is lost, a later retry can result in a duplicate because the Bot API does not provide an idempotency key for `sendMessage`.
 
-Android cannot deliver SMS broadcasts while the app is force-stopped or lacks SMS permission. The local queue survives ordinary process termination and device reboot, but uninstalling the app or clearing its data removes queued messages.
+Android cannot deliver SMS broadcasts while the app is force-stopped or lacks SMS permission. The local queue survives ordinary process termination and device reboot, but it is excluded from cloud backup and device transfer; uninstalling the app or clearing its data removes queued messages.
 
 ## Permissions
 
