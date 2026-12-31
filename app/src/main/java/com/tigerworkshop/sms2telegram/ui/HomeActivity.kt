@@ -6,6 +6,7 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
@@ -13,6 +14,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.telephony.SubscriptionManager
 import android.text.InputFilter
 import android.text.Spanned
@@ -24,6 +26,7 @@ import android.view.animation.LinearInterpolator
 import android.widget.EditText
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.widget.doAfterTextChanged
@@ -81,6 +84,7 @@ class HomeActivity : AppCompatActivity() {
     private var isFilteringInput = false
     private var hasAutoOpenedSetup = false
     private var hasRequestedRuntimePermissions = false
+    private var hasShownPermanentPermissionDialog = false
 
     private val runtimePermissionsLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
@@ -91,6 +95,15 @@ class HomeActivity : AppCompatActivity() {
             }
             results[Manifest.permission.READ_PHONE_STATE]?.let { granted ->
                 settingsRepository.setShowSimNameEnabled(granted)
+            }
+
+            val smsDenied = results.containsKey(Manifest.permission.RECEIVE_SMS) &&
+                results[Manifest.permission.RECEIVE_SMS] != true
+            val phoneDenied = results.containsKey(Manifest.permission.READ_PHONE_STATE) &&
+                results[Manifest.permission.READ_PHONE_STATE] != true
+
+            if (smsDenied || phoneDenied) {
+                showPermissionFollowUp(smsDenied, phoneDenied)
             }
         }
 
@@ -393,14 +406,52 @@ class HomeActivity : AppCompatActivity() {
 
         // On first unlock, ask only for Android runtime permissions — no setup screens.
         if (!hasRequestedRuntimePermissions) {
-            val permissions = mutableListOf<String>()
-            if (!hasSmsPermission()) permissions.add(Manifest.permission.RECEIVE_SMS)
-            if (!hasPhoneStatePermission()) permissions.add(Manifest.permission.READ_PHONE_STATE)
-            if (permissions.isNotEmpty()) {
-                hasRequestedRuntimePermissions = true
-                runtimePermissionsLauncher.launch(permissions.toTypedArray())
-            }
+            requestMissingRuntimePermissions()
         }
+    }
+
+    private fun requestMissingRuntimePermissions() {
+        val permissions = mutableListOf<String>()
+        if (!hasSmsPermission()) permissions.add(Manifest.permission.RECEIVE_SMS)
+        if (!hasPhoneStatePermission()) permissions.add(Manifest.permission.READ_PHONE_STATE)
+        if (permissions.isEmpty()) return
+
+        hasRequestedRuntimePermissions = true
+        runtimePermissionsLauncher.launch(permissions.toTypedArray())
+    }
+
+    private fun showPermissionFollowUp(smsDenied: Boolean, phoneDenied: Boolean) {
+        val smsPermanentlyDenied = smsDenied &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
+            !shouldShowRequestPermissionRationale(Manifest.permission.RECEIVE_SMS)
+        val phonePermanentlyDenied = phoneDenied &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
+            !shouldShowRequestPermissionRationale(Manifest.permission.READ_PHONE_STATE)
+
+        if (!smsPermanentlyDenied && !phonePermanentlyDenied) return
+        if (hasShownPermanentPermissionDialog) return
+        hasShownPermanentPermissionDialog = true
+
+        val deniedLabel = if (smsPermanentlyDenied && phonePermanentlyDenied) {
+            "SMS and SIM information"
+        } else if (smsPermanentlyDenied) {
+            "SMS"
+        } else {
+            "SIM information"
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("Permission required")
+            .setMessage("$deniedLabel permission was denied. Enable it in app settings to continue.")
+            .setPositiveButton("Open Settings") { _, _ ->
+                val intent = Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:$packageName")
+                )
+                startActivity(intent)
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private fun hideKeyboard() {

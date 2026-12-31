@@ -9,21 +9,44 @@ import java.util.UUID
 class PendingMessageOutbox(context: Context) {
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    fun enqueue(sender: String, message: String, queuedAtMillis: Long = System.currentTimeMillis()): PendingMessage {
-        val pendingMessage = PendingMessage(
-            id = UUID.randomUUID().toString(),
-            sender = sender,
-            message = message,
-            queuedAtMillis = queuedAtMillis
-        )
-
+    fun enqueue(
+        sender: String,
+        message: String,
+        queuedAtMillis: Long = System.currentTimeMillis(),
+        deliveryKey: String = ""
+    ): PendingMessage {
         synchronized(lock) {
             val queue = loadQueueLocked()
+            if (deliveryKey.isNotBlank()) {
+                for (index in 0 until queue.length()) {
+                    val item = queue.optJSONObject(index) ?: continue
+                    if (item.optString(KEY_DELIVERY_KEY) == deliveryKey) {
+                        return item.toPendingMessage()
+                    }
+                }
+                if (loadSeenDeliveryKeysLocked().contains(deliveryKey)) {
+                    return PendingMessage(
+                        id = "already-delivered",
+                        sender = sender,
+                        message = message,
+                        queuedAtMillis = queuedAtMillis,
+                        deliveryKey = deliveryKey
+                    )
+                }
+            }
+
+            val pendingMessage = PendingMessage(
+                id = UUID.randomUUID().toString(),
+                sender = sender,
+                message = message,
+                queuedAtMillis = queuedAtMillis,
+                deliveryKey = deliveryKey
+            )
+
             queue.put(pendingMessage.toJson())
             saveQueueLocked(queue)
+            return pendingMessage
         }
-
-        return pendingMessage
     }
 
     fun peekOldest(): PendingMessage? = synchronized(lock) {
@@ -44,6 +67,10 @@ class PendingMessageOutbox(context: Context) {
             val item = queue.optJSONObject(index) ?: continue
             if (!removed && item.optString(KEY_ID) == messageId) {
                 removed = true
+                val deliveryKey = item.optString(KEY_DELIVERY_KEY)
+                if (deliveryKey.isNotBlank()) {
+                    markDeliveryKeySeenLocked(deliveryKey)
+                }
                 continue
             }
             updatedQueue.put(item)
@@ -94,12 +121,31 @@ class PendingMessageOutbox(context: Context) {
         }
     }
 
+    private fun loadSeenDeliveryKeysLocked(): MutableSet<String> {
+        return prefs.getStringSet(KEY_SEEN_DELIVERY_KEYS, emptySet())
+            ?.toMutableSet()
+            ?: mutableSetOf()
+    }
+
+    private fun markDeliveryKeySeenLocked(deliveryKey: String) {
+        val seenKeys = loadSeenDeliveryKeysLocked()
+        seenKeys.add(deliveryKey)
+        if (seenKeys.size > MAX_SEEN_DELIVERY_KEYS) {
+            val keysToRemove = seenKeys.take(seenKeys.size - MAX_SEEN_DELIVERY_KEYS)
+            seenKeys.removeAll(keysToRemove)
+        }
+        prefs.edit(commit = true) {
+            putStringSet(KEY_SEEN_DELIVERY_KEYS, seenKeys)
+        }
+    }
+
     private fun PendingMessage.toJson(): JSONObject {
         return JSONObject()
             .put(KEY_ID, id)
             .put(KEY_SENDER, sender)
             .put(KEY_MESSAGE, message)
             .put(KEY_QUEUED_AT, queuedAtMillis)
+            .put(KEY_DELIVERY_KEY, deliveryKey)
     }
 
     private fun JSONObject.toPendingMessage(): PendingMessage {
@@ -107,17 +153,21 @@ class PendingMessageOutbox(context: Context) {
             id = optString(KEY_ID),
             sender = optString(KEY_SENDER, "Unknown"),
             message = optString(KEY_MESSAGE),
-            queuedAtMillis = optLong(KEY_QUEUED_AT)
+            queuedAtMillis = optLong(KEY_QUEUED_AT),
+            deliveryKey = optString(KEY_DELIVERY_KEY)
         )
     }
 
     companion object {
         private const val PREFS_NAME = "sms_forwarder_outbox"
         private const val KEY_PENDING_MESSAGES = "pending_messages"
+        private const val KEY_SEEN_DELIVERY_KEYS = "seen_delivery_keys"
         private const val KEY_ID = "id"
         private const val KEY_SENDER = "sender"
         private const val KEY_MESSAGE = "message"
         private const val KEY_QUEUED_AT = "queued_at"
+        private const val KEY_DELIVERY_KEY = "delivery_key"
+        private const val MAX_SEEN_DELIVERY_KEYS = 1000
 
         private val lock = Any()
     }
@@ -127,5 +177,6 @@ data class PendingMessage(
     val id: String,
     val sender: String,
     val message: String,
-    val queuedAtMillis: Long
+    val queuedAtMillis: Long,
+    val deliveryKey: String = ""
 )

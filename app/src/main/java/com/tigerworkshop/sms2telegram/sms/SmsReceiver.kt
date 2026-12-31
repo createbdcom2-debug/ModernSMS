@@ -13,6 +13,7 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat.getSystemService
 import com.tigerworkshop.sms2telegram.data.PendingMessageOutbox
 import com.tigerworkshop.sms2telegram.data.SettingsRepository
+import com.tigerworkshop.sms2telegram.data.SmsMessageIdentity
 import com.tigerworkshop.sms2telegram.data.StatusUpdateBus
 import com.tigerworkshop.sms2telegram.data.TelegramDeliveryWorker
 import com.tigerworkshop.sms2telegram.data.DeviceInfo
@@ -100,6 +101,8 @@ class SmsReceiver : BroadcastReceiver() {
 
         val sender = messages.firstOrNull()?.displayOriginatingAddress ?: "Unknown"
         val body = messages.joinToString(separator = "\n") { it.displayMessageBody ?: "" }
+        val receivedTimestamp = messages.firstOrNull()?.timestampMillis ?: System.currentTimeMillis()
+        val deliveryKey = SmsMessageIdentity.create(sender, body, receivedTimestamp)
         val formattedMessage = buildString {
             appendLine("From: $sender")
             if (simCarrierName != null) {
@@ -116,10 +119,19 @@ class SmsReceiver : BroadcastReceiver() {
             append(body)
         }
 
-        outbox.enqueue(
+        val queuedMessage = outbox.enqueue(
             sender = sender,
-            message = formattedMessage
+            message = formattedMessage,
+            queuedAtMillis = receivedTimestamp,
+            deliveryKey = deliveryKey
         )
+        if (queuedMessage.id == "already-delivered") {
+            repository.saveLastForwardStatus(
+                "${timeFormatter.format(Date())} - Duplicate SMS ignored: $sender"
+            )
+            notifyStatusUpdated()
+            return
+        }
         val pendingCount = outbox.pendingCount()
         repository.saveLastForwardStatus(
             "${timeFormatter.format(Date())} - From $sender - Queued for delivery. $pendingCount pending message(s)."
