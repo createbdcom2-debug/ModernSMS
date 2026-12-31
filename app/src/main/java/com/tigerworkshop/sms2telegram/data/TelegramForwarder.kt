@@ -16,7 +16,8 @@ class TelegramForwarder(
     suspend fun sendMessage(
         token: String,
         chatId: String,
-        message: String
+        message: String,
+        timeoutMillis: Long? = null
     ): Result<Unit> = withContext(Dispatchers.IO) {
         val safeMessage = message.take(MAX_MESSAGE_LENGTH)
         val url = "https://api.telegram.org/bot${token}/sendMessage"
@@ -31,7 +32,9 @@ class TelegramForwarder(
             .build()
 
         return@withContext try {
-            client.newCall(request).execute().use { response ->
+            val call = client.newCall(request)
+            timeoutMillis?.let { call.timeout().timeout(it, TimeUnit.MILLISECONDS) }
+            call.execute().use { response ->
                 if (response.isSuccessful) {
                     Result.success(Unit)
                 } else {

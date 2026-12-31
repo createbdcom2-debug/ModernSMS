@@ -17,6 +17,10 @@ import com.tigerworkshop.sms2telegram.data.SmsMessageIdentity
 import com.tigerworkshop.sms2telegram.data.StatusUpdateBus
 import com.tigerworkshop.sms2telegram.data.TelegramDeliveryWorker
 import com.tigerworkshop.sms2telegram.data.DeviceInfo
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -137,6 +141,16 @@ class SmsReceiver : BroadcastReceiver() {
             "${timeFormatter.format(Date())} - From $sender - Queued for delivery. $pendingCount pending message(s)."
         )
         notifyStatusUpdated()
-        TelegramDeliveryWorker.enqueue(appContext)
+
+        val pendingResult = goAsync()
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            try {
+                TelegramDeliveryWorker.deliverImmediately(appContext)
+            } catch (exception: Exception) {
+                Log.e("SmsReceiver", "Immediate delivery failed; queued work will retry", exception)
+            } finally {
+                pendingResult.finish()
+            }
+        }
     }
 }

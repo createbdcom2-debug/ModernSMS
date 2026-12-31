@@ -13,7 +13,8 @@ When modifying this repository, preserve the app's core data flow:
 Android SMS_RECEIVED broadcast
   -> SmsReceiver
   -> PendingMessageOutbox
-  -> TelegramDeliveryWorker
+  -> immediate Telegram API attempt
+  -> TelegramDeliveryWorker fallback/retry
   -> Telegram Bot API
 ```
 
@@ -78,7 +79,15 @@ a strong architectural reason.
 4. It builds a formatted message containing sender, SIM slot, receive time,
    optional carrier name, optional device information, and message body.
 5. It writes the message to `PendingMessageOutbox`.
-6. It creates unique work through `TelegramDeliveryWorker.enqueue()`.
+6. It asynchronously attempts immediate Telegram delivery using `goAsync()`.
+7. Before the immediate network attempt, it schedules unique WorkManager work
+   as a durable fallback in case the process is stopped or immediate delivery
+   fails.
+
+The immediate request is bounded by a six-second call timeout. The outbox
+message is removed only after Telegram returns a successful response. WorkManager
+and immediate sends use a shared coroutine mutex to avoid concurrent processing
+within the app process.
 
 `SmsReceiver` currently returns without forwarding if forwarding is disabled or
 Telegram settings are incomplete. That behavior must not be accidentally

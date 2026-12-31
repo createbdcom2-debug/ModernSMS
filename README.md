@@ -7,12 +7,12 @@ An Android app that forwards incoming SMS messages to a Telegram chat using the 
 ## Features
 
 - Receives incoming SMS messages, including multipart SMS, after SMS permission is granted.
-- Queues messages locally and uses WorkManager to deliver them when a network connection is available; pending messages are retried after transient delivery failures.
+- Saves each message to a local queue first, then immediately attempts Telegram delivery from the SMS receiver. WorkManager is also scheduled as a durable fallback and retries pending messages when a network connection is available.
 - Avoids re-queuing matching SMS broadcasts using a sender/body/timestamp-based delivery key.
 - Includes the sender, SIM slot, and receive time in forwarded messages.
 - Can optionally include the SIM carrier name and device details (manufacturer/model, Android version, app version, and battery level).
 - Provides forwarding controls, Telegram configuration and test-message functionality, a pending-message queue, and a PIN lock.
-- Reschedules pending delivery after boot or app replacement.
+- Reschedules pending delivery after boot or app replacement. Immediate delivery has a bounded six-second network timeout; failures leave the message queued for background retry.
 
 The SIM carrier name requires `READ_PHONE_STATE`. Device details and SIM-name forwarding can be controlled in the app settings. The app does not import SMS messages that arrived before installation or permission was granted, and it does not handle MMS or RCS messages.
 
