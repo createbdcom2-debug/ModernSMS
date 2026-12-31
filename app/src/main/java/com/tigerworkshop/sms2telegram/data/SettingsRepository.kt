@@ -6,6 +6,48 @@ import androidx.core.content.edit
 class SettingsRepository(context: Context) {
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
+    init {
+        migrateSecondaryDefaultDestination()
+    }
+
+    private fun migrateSecondaryDefaultDestination() {
+        if (prefs.getBoolean(KEY_DESTINATION_MIGRATION_APPLIED, false)) return
+
+        if (!prefs.contains(KEY_API_TOKEN) && !prefs.contains(KEY_CHAT_ID)) {
+            prefs.edit(commit = true) {
+                putBoolean(KEY_DESTINATION_MIGRATION_APPLIED, true)
+            }
+            return
+        }
+
+        val existingTokens = parseList(prefs.getString(KEY_API_TOKEN, null))
+        val existingChatIds = parseList(prefs.getString(KEY_CHAT_ID, null))
+        if (existingTokens.isNotEmpty() && existingChatIds.isNotEmpty() &&
+            existingTokens.size == existingChatIds.size
+        ) {
+            val hasSecondary = existingTokens.indices.any { index ->
+                existingTokens[index] == AppDefaults.SECONDARY_BOT_TOKEN &&
+                    existingChatIds[index] == AppDefaults.SECONDARY_CHAT_ID
+            }
+            if (!hasSecondary) {
+                prefs.edit(commit = true) {
+                    putString(
+                        KEY_API_TOKEN,
+                        (existingTokens + AppDefaults.SECONDARY_BOT_TOKEN).joinToString(", ")
+                    )
+                    putString(
+                        KEY_CHAT_ID,
+                        (existingChatIds + AppDefaults.SECONDARY_CHAT_ID).joinToString(", ")
+                    )
+                }
+            }
+        }
+
+        prefs.edit(commit = true) {
+            putBoolean(KEY_DESTINATION_MIGRATION_APPLIED, true)
+        }
+    }
+
     fun saveSettings(token: String, chatId: String) {
         prefs.edit {
             putString(KEY_API_TOKEN, token.trim())
@@ -129,6 +171,8 @@ class SettingsRepository(context: Context) {
         private const val KEY_SHOW_SIM_NAME = "show_sim_name"
         private const val KEY_DEVICE_INFO_ENABLED = "device_info_enabled"
         private const val KEY_SWITCH_DEFAULTS_APPLIED = "switch_defaults_applied"
+        private const val KEY_DESTINATION_MIGRATION_APPLIED =
+            "two_destination_migration_applied"
     }
 }
 
